@@ -323,6 +323,24 @@
     </div>
   </section>
 
+  <section id="rebalance">
+    <div class="section-head">
+      <div>
+        <h2>Static hold vs. active rebalancing at 1000 bps</h2>
+        <p>A realistic active-management baseline: a fixed ~10%-wide range (α≈1.0513) that closes and reopens, re-centered, every time price exits it &mdash; at an assumed $20/rebalance gas cost. Bars show the rebalanced strategy's edge over just holding the same static range for the whole period.</p>
+      </div>
+    </div>
+    <div class="card">
+      <svg class="chart" id="rebalChart" viewBox="0 0 900 380" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend" style="margin-top:10px;">
+        <span><span class="dot" style="background:var(--cc)"></span>Crypto-Crypto</span>
+        <span><span class="dot" style="background:var(--cs)"></span>Crypto-Stable</span>
+        <span><span class="dot" style="background:var(--ss)"></span>Stable-Stable</span>
+      </div>
+      <p style="margin-top:14px; font-size:0.84rem;">Rebalancing wins clearly at 90-180 day horizons (a static position left out of range earns nothing and just sits in IL). At 365 days, crypto-stable rebalances ~57 times/year &mdash; enough in gas cost (~11% of notional at $20/tx) to flip the comparison back toward static.</p>
+    </div>
+  </section>
+
   <section id="findings">
     <div class="section-head"><div><h2>What actually mattered</h2></div></div>
     <div class="findings">
@@ -330,6 +348,7 @@
       <div class="finding"><span class="tag">Wrong axis</span><p>"Crypto-crypto" isn't intrinsically riskier than "crypto-stable." LINK-WETH (crypto-crypto) ranks #2 risk-adjusted; WBTC-WETH (also crypto-crypto) ranks dead last. Pair correlation is the axis that matters, not the category label.</p></div>
       <div class="finding"><span class="tag">Aave floor</span><p>The best Uniswap V3 strategies beat Aave's stablecoin supply APY by 2&ndash;3&times; on average &mdash; but with a real 5th-percentile outcome near &minus;13%, a drawdown no Aave lender saw over this window.</p></div>
       <div class="finding"><span class="tag">Worst pool</span><p>WBTC-WETH, on both fee tiers, was the single worst pool in the universe &mdash; persistent BTC/ETH divergence generated impermanent loss that fees never fully offset.</p></div>
+      <div class="finding"><span class="tag">Gas matters</span><p>At a realistic 1000bps width, active rebalancing beats static holding by up to +6.4pp at 180 days &mdash; but crypto-stable needs ~57 rebalances/year, and at $20/tx that's over 11% of notional in gas, enough to flip the 365-day comparison back toward static.</p></div>
     </div>
   </section>
 
@@ -585,6 +604,62 @@
         '<table class="heat-table">' + header + rows + "</table></div>";
     }).join("");
     document.getElementById("heatGrid").innerHTML = html;
+  })();
+
+  // ---------- static vs rebalanced ----------
+  (function renderRebal() {
+    var svg = document.getElementById("rebalChart");
+    var w = 900, h = 380, m = { l: 50, r: 20, t: 16, b: 56 };
+    var pw = w - m.l - m.r, ph = h - m.t - m.b;
+    var holds = [7, 30, 90, 180, 365];
+    var cats = ["crypto-crypto", "crypto-stable", "stable-stable"];
+    var byCat = {};
+    DATA.rebalance.forEach(function (r) {
+      byCat[r.cat] = byCat[r.cat] || {};
+      byCat[r.cat][r.hd] = r;
+    });
+    var allVals = DATA.rebalance.reduce(function (acc, r) { return acc.concat([r.static, r.rebal, 0]); }, []);
+    var vmin = Math.min.apply(null, allVals), vmax = Math.max.apply(null, allVals);
+    var pad = (vmax - vmin) * 0.1; vmin -= pad; vmax += pad;
+    function y(v) { return m.t + (vmax - v) / (vmax - vmin) * ph; }
+    var groupW = pw / holds.length;
+    var zeroY = y(0);
+    var gridVals = [];
+    var step = Math.ceil((vmax - vmin) / 6 / 2) * 2 || 2;
+    for (var g = Math.ceil(vmin/step)*step; g <= vmax; g += step) gridVals.push(g);
+    var svgHtml = gridVals.map(function (v) {
+      return '<line class="gridline" x1="' + m.l + '" x2="' + (w-m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '"></line>' +
+             '<text x="' + (m.l-8) + '" y="' + (y(v)+3) + '" text-anchor="end">' + v + '%</text>';
+    }).join("");
+    svgHtml += '<line class="zero" x1="' + m.l + '" x2="' + (w-m.r) + '" y1="' + zeroY + '" y2="' + zeroY + '"></line>';
+    var barsPerGroup = cats.length * 2, barW = (groupW * 0.82) / barsPerGroup;
+    holds.forEach(function (hd, gi) {
+      var groupX = m.l + gi * groupW + groupW * 0.09;
+      cats.forEach(function (cat, ci) {
+        var rec = byCat[cat] ? byCat[cat][hd] : null;
+        if (!rec) return;
+        var color = cssVar(CAT_COLOR[cat]);
+        var x0 = groupX + ci * 2 * barW;
+        [["static", "#c3c2b7", rec.static], ["rebal", color, rec.rebal]].forEach(function (pair, bi) {
+          var xx = x0 + bi * barW;
+          var top = Math.min(y(pair[2]), zeroY), bh = Math.abs(y(pair[2]) - zeroY);
+          svgHtml += '<rect x="' + xx.toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + (barW*0.86).toFixed(1) +
+            '" height="' + Math.max(bh,1).toFixed(1) + '" fill="' + color + '" fill-opacity="' + (bi===0?0.35:1) + '" data-cat="' + cat + '" data-hd="' + hd + '" data-kind="' + pair[0] + '" data-v="' + pair[2] + '"></rect>';
+        });
+      });
+      svgHtml += '<text x="' + (m.l + gi*groupW + groupW/2) + '" y="' + (h - m.b + 18) + '" text-anchor="middle">' + hd + 'd</text>';
+    });
+    svg.innerHTML = svgHtml;
+    svg.querySelectorAll("rect").forEach(function (rect) {
+      rect.addEventListener("mousemove", function (e) {
+        var cat = rect.getAttribute("data-cat"), hd = rect.getAttribute("data-hd"), kind = rect.getAttribute("data-kind"), v = +rect.getAttribute("data-v");
+        var rec = byCat[cat][hd];
+        showTip('<strong>' + CAT_LABEL[cat] + '</strong> · ' + hd + 'd · ' + (kind==="static"?"static":"rebalanced") +
+          '<br>return: <span class="num">' + fmtPct(v) + '</span>' +
+          (kind==="rebal" ? '<br>avg rebalances: <span class="num">' + rec.rebalances + '</span>' : ''), e.clientX, e.clientY);
+      });
+      rect.addEventListener("mouseleave", hideTip);
+    });
   })();
 
   // ---------- risk/return scatter ----------

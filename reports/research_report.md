@@ -272,6 +272,59 @@ relative drift.
 
 ![pool profitability ranking, risk-adjusted.](figures/fig12_pool_ranking.png)
 
+### 3.6 Active rebalancing baseline: is narrow-range management worth its gas cost?
+
+Every result above is a **static** position: opened once and held for the
+full horizon even if price exits the range (earning zero fees while
+out-of-range, and carrying whatever IL has accrued). Real narrow-range LPs
+instead **rebalance**: close and reopen a new position centered on the
+current price every time the old one exits its band. We add this as an
+explicit baseline strategy at a fixed **1000 bps total width**
+(`alpha = e^0.05 = 1.05127`, i.e. `Sl = S0/1.05127`, `Su = S0*1.05127` --
+almost identical to the tightest width already in the main grid, `alpha=1.05`
+at ~976 bps) and simulate a full rebalance loop: each time the price crosses
+`Sl` or `Su`, the position is closed (fees + residual value realized), a
+**$20 assumed gas cost** is deducted, and a new position of the same 1000 bps
+width is opened centered on the new price -- repeated for the whole holding
+period (`src/rebalance_backtest.py`).
+
+| Category | 7d | 30d | 90d | 180d | 365d |
+|---|---:|---:|---:|---:|---:|
+| Crypto-Crypto | -0.31pp | -0.17pp | +0.70pp | **+3.31pp** | **+6.59pp** |
+| Crypto-Stable | -0.69pp | +0.08pp | **+3.83pp** | **+6.36pp** | -1.70pp |
+| Stable-Stable | ~0pp | ~0pp | ~0pp | ~0pp | ~0pp |
+
+*(pp = percentage points of mean net return, rebalanced strategy minus static
+strategy, same width, same entry dates.)*
+
+Mean rebalances per position over the holding period ranged from <1 (7-day
+holds) up to **35 (crypto-crypto)** and **57 (crypto-stable)** for 365-day
+holds -- i.e., a 1000 bps-wide position on a volatile pair needs to be closed
+and reopened roughly once a week, on average, to stay in range for a year.
+
+**Two findings emerge:**
+1. **Active rebalancing at this width clearly pays off for 90-180 day
+   horizons** -- a static position left to drift out of range and sit idle
+   is a real, measurable cost (crypto-stable static positions averaged
+   **-5.51%** at 180 days vs. **+0.86%** rebalanced).
+2. **At a full year, gas costs catch up with crypto-stable** -- 57 rebalances
+   x $20 is over 11% of the $10,000 notional in gas alone, enough to flip the
+   365-day comparison (static +9.18% beats rebalanced +7.47%). Crypto-crypto,
+   which rebalances less often (35x/year, because BTC/ETH's correlated
+   relative price wanders out of a narrow band less frequently -- consistent
+   with §3.1), still favors rebalancing at 365 days.
+
+This is the sharpest illustration in this repository of the paper's own
+warning that narrow ranges "require active management" -- and that the
+management itself has a real, quantifiable cost that can flip the sign of
+the comparison depending on the assumed gas price and the pair's volatility.
+The $20/rebalance figure is a placeholder for typical L1 Ethereum mint+burn
+gas at moderate gas prices; it should be re-parameterized for L2s (far
+cheaper, likely tipping every horizon toward rebalancing) or gas spikes
+(likely tipping every horizon toward static).
+
+![static vs. active rebalancing at 1000bps width, by category and holding period.](figures/fig13_rebalance_vs_static.png)
+
 ## 4. Conclusion
 
 Extending Heimbach et al. (2022) from an 11-month snapshot to a 3-year,
@@ -317,6 +370,8 @@ the tail risk that makes LPing a fundamentally different bet than lending.
 - `src/il_model.py` — closed-form IL/return/CVaR math.
 - `src/fee_model.py` — single-position simulation with real fee pro-rata.
 - `src/backtest.py`, `src/risk_stats.py` — the full rolling-window backtest.
+- `src/rebalance_backtest.py`, `src/make_rebalance_figure.py` — the 1000 bps
+  active-rebalancing baseline vs. static comparison (§3.6).
 - `src/make_figures.py`, `src/aave_benchmark.py`, `src/pool_ranking.py` —
   figures and final synthesis.
 - `notebooks/01`-`05` — narrated walkthrough with embedded, executed outputs.
