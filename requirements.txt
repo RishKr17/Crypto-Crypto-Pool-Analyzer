@@ -1,0 +1,10 @@
+pandas
+numpy
+scipy
+matplotlib
+requests
+python-dotenv
+pyarrow
+jupyter
+statsmodels
+tabulate

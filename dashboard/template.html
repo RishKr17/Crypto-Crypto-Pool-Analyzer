@@ -1,0 +1,626 @@
+<title>Crypto-Crypto vs. Crypto-Stable — Uniswap V3 LP Profitability</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface:      #faf8f3;
+    --surface-2:    #f2efe5;
+    --ink:          #1c1a14;
+    --ink-2:        #4a463a;
+    --ink-muted:    #857f6d;
+    --line:         #e4e0d1;
+    --accent:       #a8701f;
+    --accent-ink:   #ffffff;
+    --good:         #0ca30c;
+    --bad:          #c23b3b;
+    --cc:           #2a78d6;   /* crypto-crypto */
+    --cs:           #eb6834;   /* crypto-stable */
+    --ss:           #1baf7a;   /* stable-stable */
+    --shadow: 0 1px 2px rgba(28,26,20,0.06), 0 8px 24px -12px rgba(28,26,20,0.18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface:      #16150f;
+      --surface-2:    #1e1c14;
+      --ink:          #f3f0e6;
+      --ink-2:        #cbc6b4;
+      --ink-muted:    #8f8b78;
+      --line:         #322f22;
+      --accent:       #d9a544;
+      --accent-ink:   #16150f;
+      --good:         #3fc93f;
+      --bad:          #e2716f;
+      --cc:           #5a9bea;
+      --cs:           #f08a5e;
+      --ss:           #45c99a;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface:      #16150f;
+    --surface-2:    #1e1c14;
+    --ink:          #f3f0e6;
+    --ink-2:        #cbc6b4;
+    --ink-muted:    #8f8b78;
+    --line:         #322f22;
+    --accent:       #d9a544;
+    --accent-ink:   #16150f;
+    --good:         #3fc93f;
+    --bad:          #e2716f;
+    --cc:           #5a9bea;
+    --cs:           #f08a5e;
+    --ss:           #45c99a;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --surface:      #faf8f3;
+    --surface-2:    #f2efe5;
+    --ink:          #1c1a14;
+    --ink-2:        #4a463a;
+    --ink-muted:    #857f6d;
+    --line:         #e4e0d1;
+    --accent:       #a8701f;
+    --accent-ink:   #ffffff;
+    --good:         #0ca30c;
+    --bad:          #c23b3b;
+    --cc:           #2a78d6;
+    --cs:           #eb6834;
+    --ss:           #1baf7a;
+    --shadow: 0 1px 2px rgba(28,26,20,0.06), 0 8px 24px -12px rgba(28,26,20,0.18);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--surface);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .num { font-family: "SF Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+  h1, h2, h3 { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; font-weight: 600; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); letter-spacing: -0.01em; }
+  h2 { font-size: 1.4rem; margin-bottom: 0.35rem; }
+  h3 { font-size: 1.02rem; }
+  p { margin: 0 0 0.8em; color: var(--ink-2); }
+  a { color: var(--accent); }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px 96px; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  header.top .inner { max-width: 1120px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header.top .brand { font-family: Georgia, serif; font-weight: 700; font-size: 1.05rem; }
+  header.top .brand .sub { font-family: -apple-system, sans-serif; font-weight: 400; color: var(--ink-muted); font-size: 0.82rem; margin-left: 8px; }
+  .theme-note { font-size: 0.72rem; color: var(--ink-muted); }
+
+  .hero { padding: 56px 0 28px; }
+  .kicker {
+    display: inline-block; text-transform: uppercase; letter-spacing: 0.09em; font-size: 0.72rem;
+    color: var(--ink-muted); border: 1px solid var(--line); border-radius: 100px; padding: 4px 12px; margin-bottom: 18px;
+  }
+  .hero p.lede { max-width: 66ch; font-size: 1.06rem; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 28px; }
+  .stat-tile {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .stat-tile .label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); margin-bottom: 6px; }
+  .stat-tile .value { font-size: 1.5rem; font-weight: 700; }
+  .stat-tile .value.good { color: var(--good); }
+  .stat-tile .value.bad { color: var(--bad); }
+  .stat-tile .foot { font-size: 0.8rem; color: var(--ink-muted); margin-top: 4px; }
+
+  section { margin-top: 56px; }
+  section > .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  section > .section-head p { margin: 4px 0 0; max-width: 62ch; }
+
+  .card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 24px; box-shadow: var(--shadow); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink-2); }
+  .legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+
+  /* IL explorer */
+  .il-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  .il-controls label { font-size: 0.85rem; color: var(--ink-2); white-space: nowrap; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 220px; height: 4px; border-radius: 4px;
+    background: var(--line); outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--accent);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--surface);
+  }
+  .alpha-badge {
+    font-family: "SF Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 0.86rem; min-width: 3.4em; text-align: center;
+  }
+  .il-readout { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 10px; font-size: 0.84rem; }
+  .il-readout .k { color: var(--ink-muted); }
+  .il-readout .v { font-family: "SF Mono", ui-monospace, monospace; font-weight: 600; }
+
+  svg.chart { width: 100%; height: auto; overflow: visible; }
+  svg.chart text { fill: var(--ink-muted); font-size: 10.5px; font-family: -apple-system, sans-serif; }
+  svg.chart .gridline { stroke: var(--line); stroke-width: 1; }
+  svg.chart .axis { stroke: var(--ink-muted); stroke-width: 1; }
+  svg.chart .zero { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 2 3; }
+
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 50; background: var(--ink); color: var(--surface);
+    font-size: 0.78rem; padding: 6px 10px; border-radius: 7px; box-shadow: var(--shadow); opacity: 0;
+    transition: opacity 0.08s ease; white-space: nowrap;
+  }
+  .tooltip.show { opacity: 1; }
+  .tooltip .num { color: var(--surface); }
+
+  /* table */
+  .table-scroll { overflow-x: auto; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 720px; }
+  thead th {
+    text-align: left; font-weight: 600; color: var(--ink-muted); text-transform: uppercase; font-size: 0.7rem;
+    letter-spacing: 0.05em; padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none;
+    white-space: nowrap;
+  }
+  thead th:hover { color: var(--ink); }
+  thead th.sorted::after { content: " \25BE"; color: var(--accent); }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tbody tr:hover { background: var(--surface); }
+  td.num, th.num { text-align: right; font-family: "SF Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .pos { color: var(--good); }
+  .neg { color: var(--bad); }
+
+  /* heatmap */
+  .heat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .heat-cat-label { font-size: 0.85rem; font-weight: 600; margin-bottom: 8px; }
+  .heat-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+  .heat-table th { font-weight: 500; color: var(--ink-muted); padding: 3px 4px; text-align: center; font-size: 0.68rem; }
+  .heat-table td { text-align: center; padding: 6px 4px; font-family: "SF Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; border-radius: 4px; }
+  .heat-table th.row-label, .heat-table td.row-label { text-align: right; color: var(--ink-muted); font-family: -apple-system, sans-serif; padding-right: 8px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } .heat-grid { grid-template-columns: 1fr; } }
+
+  .findings { display: grid; gap: 14px; }
+  .finding { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
+  .finding:first-child { border-top: none; }
+  .finding .tag { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); font-weight: 700; padding-top: 3px; white-space: nowrap; }
+  .finding p { margin: 0; }
+
+  footer { margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 0.82rem; }
+  footer a { color: var(--ink-muted); text-decoration: underline; }
+  footer code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: 0.82em; }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="tooltip" id="tooltip"></div>
+
+<header class="top">
+  <div class="inner">
+    <div class="brand">Uniswap V3 LP Profitability<span class="sub">Crypto-Crypto vs. Crypto-Stable, 2023-2026</span></div>
+    <div class="theme-note">9 real pools · 52,864 simulated positions · Aave v3 benchmark</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section class="hero">
+    <span class="kicker">Real on-chain &amp; DefiLlama data · not simulated</span>
+    <h1>Which pools actually paid liquidity providers &mdash; and how much risk did that pay require?</h1>
+    <p class="lede">
+      A ~3-year backtest (2023-07 &rarr; 2026-07) of nine Uniswap V3 pools across three
+      categories &mdash; crypto&ndash;crypto, crypto&ndash;stable, and stable&ndash;stable &mdash; extending
+      Heimbach, Schertenleib &amp; Wattenhofer's closed-form impermanent-loss model with
+      real on-chain fee accrual, and benchmarked against Aave v3's real historical
+      supply APY.
+    </p>
+    <div class="stat-row" id="statRow"></div>
+  </section>
+
+  <section id="il-explorer">
+    <div class="section-head">
+      <div>
+        <h2>Impermanent loss, live</h2>
+        <p>The paper's closed-form IL equation, computed in your browser. Drag to see why narrow ranges cut both ways &mdash; more fee income when the price stays put, much sharper losses when it doesn't.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="il-controls">
+        <label for="alphaSlider">Range width &alpha; (S<sub>l</sub>=S&#8320;/&alpha;, S<sub>u</sub>=S&#8320;&middot;&alpha;)</label>
+        <input type="range" id="alphaSlider" min="0" max="100" value="55" />
+        <span class="alpha-badge num" id="alphaBadge">2.00&times;</span>
+      </div>
+      <svg class="chart" id="ilChart" viewBox="0 0 900 340" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="il-readout">
+        <span><span class="k">at &minus;30% price move:</span> <span class="v num" id="ilAt70"></span></span>
+        <span><span class="k">at &minus;10% price move:</span> <span class="v num" id="ilAt90"></span></span>
+        <span><span class="k">at +10% price move:</span> <span class="v num" id="ilAt110"></span></span>
+        <span><span class="k">at +30% price move:</span> <span class="v num" id="ilAt130"></span></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="ranking">
+    <div class="section-head">
+      <div>
+        <h2>Pool profitability ranking</h2>
+        <p>All nine pools, one strategy held constant (&alpha;=2.0&times;, 365-day holds) so the comparison is apples-to-apples. Click a column to re-sort &mdash; risk-adjusted and absolute-return rankings disagree.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="legend" style="margin-bottom:14px;">
+        <span><span class="dot" style="background:var(--cc)"></span>Crypto-Crypto</span>
+        <span><span class="dot" style="background:var(--cs)"></span>Crypto-Stable</span>
+        <span><span class="dot" style="background:var(--ss)"></span>Stable-Stable</span>
+      </div>
+      <div class="table-scroll">
+        <table id="rankTable">
+          <thead><tr>
+            <th data-key="label">Pool</th>
+            <th class="num" data-key="mean_return_pct">Mean return</th>
+            <th class="num" data-key="median_return_pct">Median return</th>
+            <th class="num" data-key="pct_positions_positive">% profitable</th>
+            <th class="num" data-key="cvar_5pct_pct">5% CVaR</th>
+            <th class="num sorted" data-key="sharpe_like">Risk-adj. (Sharpe-like)</th>
+          </tr></thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="aave">
+    <div class="section-head">
+      <div>
+        <h2>Vs. just lending on Aave</h2>
+        <p>Aave v3 supply APY carries no impermanent loss. Bars show mean annualized return; whiskers show the realistic spread &mdash; Aave's min/max APY, Uniswap's 5th&ndash;95th percentile of simulated outcomes.</p>
+      </div>
+    </div>
+    <div class="card">
+      <svg class="chart" id="aaveChart" viewBox="0 0 900 380" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </section>
+
+  <section id="heatmap">
+    <div class="section-head">
+      <div>
+        <h2>Width &times; holding period</h2>
+        <p>Mean net return (%) for every combination of range width and holding period, by category. Width barely matters for short holds; for year-long holds, a moderate width clearly wins.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="heat-grid" id="heatGrid"></div>
+    </div>
+  </section>
+
+  <section id="riskreturn">
+    <div class="section-head">
+      <div>
+        <h2>Risk vs. return, position by position</h2>
+        <p>Every simulated position held &ge; 30 days. Stable-stable clusters tight to zero; crypto categories spread wide in both directions &mdash; and the widest-volatility positions are rarely the best performers.</p>
+      </div>
+    </div>
+    <div class="card">
+      <svg class="chart" id="scatterChart" viewBox="0 0 900 460" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend" style="margin-top:10px;">
+        <span><span class="dot" style="background:var(--cc)"></span>Crypto-Crypto</span>
+        <span><span class="dot" style="background:var(--cs)"></span>Crypto-Stable</span>
+        <span><span class="dot" style="background:var(--ss)"></span>Stable-Stable</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="findings">
+    <div class="section-head"><div><h2>What actually mattered</h2></div></div>
+    <div class="findings">
+      <div class="finding"><span class="tag">Width &times; duration</span><p>A moderate range (&alpha;&asymp;1.5&ndash;2&times;) dominates both tighter and much wider ranges &mdash; but only for year-long holds. For week-long holds, width barely moves the needle.</p></div>
+      <div class="finding"><span class="tag">Wrong axis</span><p>"Crypto-crypto" isn't intrinsically riskier than "crypto-stable." LINK-WETH (crypto-crypto) ranks #2 risk-adjusted; WBTC-WETH (also crypto-crypto) ranks dead last. Pair correlation is the axis that matters, not the category label.</p></div>
+      <div class="finding"><span class="tag">Aave floor</span><p>The best Uniswap V3 strategies beat Aave's stablecoin supply APY by 2&ndash;3&times; on average &mdash; but with a real 5th-percentile outcome near &minus;13%, a drawdown no Aave lender saw over this window.</p></div>
+      <div class="finding"><span class="tag">Worst pool</span><p>WBTC-WETH, on both fee tiers, was the single worst pool in the universe &mdash; persistent BTC/ETH divergence generated impermanent loss that fees never fully offset.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>Methodology.</strong> Extends Heimbach, Schertenleib &amp; Wattenhofer (2022),
+    "Risks and Returns of Uniswap V3 Liquidity Providers" (arXiv:2205.08904). Real data from
+    the Uniswap V3 subgraph (The Graph), DefiLlama price &amp; yields APIs. Fee accrual uses
+    each pool's actual observed active-liquidity depth, not an analytical approximation.
+    52,864 simulated $10,000 positions across 9 pools &times; 7 range widths &times; 5 holding
+    periods &times; weekly entry dates. See <code>reports/research_report.md</code> and
+    <code>notebooks/01</code>&ndash;<code>05</code> for full detail. Not investment advice.</p>
+  </footer>
+</div>
+
+<script id="dashboard-data" type="application/json">__DATA_JSON__</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("dashboard-data").textContent);
+  var CAT_COLOR = { "crypto-crypto": "var(--cc)", "crypto-stable": "var(--cs)", "stable-stable": "var(--ss)" };
+  var CAT_LABEL = { "crypto-crypto": "Crypto-Crypto", "crypto-stable": "Crypto-Stable", "stable-stable": "Stable-Stable" };
+  function cssVar(v) {
+    if (v.indexOf("var(") !== 0) return v;
+    var name = v.slice(4, -1);
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  var fmtPct = function (v, digits) {
+    digits = digits === undefined ? 2 : digits;
+    if (v === null || v === undefined || isNaN(v)) return "—";
+    return (v > 0 ? "+" : "") + v.toFixed(digits) + "%";
+  };
+
+  var tooltip = document.getElementById("tooltip");
+  function showTip(html, x, y) {
+    tooltip.innerHTML = html;
+    tooltip.style.left = (x + 14) + "px";
+    tooltip.style.top = (y + 14) + "px";
+    tooltip.classList.add("show");
+  }
+  function hideTip() { tooltip.classList.remove("show"); }
+
+  // ---------- headline stat tiles ----------
+  (function statTiles() {
+    var uni = {}; DATA.uni.forEach(function (r) { uni[r.category] = r; });
+    var best = DATA.ranking.slice().sort(function (a, b) { return b.sharpe_like - a.sharpe_like; })[0];
+    var worst = DATA.ranking.slice().sort(function (a, b) { return a.sharpe_like - b.sharpe_like; })[0];
+    var bestAbs = DATA.ranking.slice().sort(function (a, b) { return b.mean_return_pct - a.mean_return_pct; })[0];
+    var tiles = [
+      { label: "Best absolute return (1y, α=2)", value: bestAbs.label, cls: "good", foot: fmtPct(bestAbs.mean_return_pct) + " mean annualized" },
+      { label: "Best risk-adjusted", value: best.label, cls: "good", foot: "Sharpe-like " + best.sharpe_like.toFixed(2) },
+      { label: "Worst pool", value: worst.label, cls: "bad", foot: "Sharpe-like " + worst.sharpe_like.toFixed(2) },
+      { label: "Aave USDC supply (mean)", value: fmtPct(DATA.aave.filter(function(a){return a.asset==="USDC";})[0].mean_apy_pct), cls: "", foot: "no impermanent loss" },
+    ];
+    var html = tiles.map(function (t) {
+      return '<div class="stat-tile"><div class="label">' + t.label + '</div>' +
+        '<div class="value ' + t.cls + '">' + t.value + '</div>' +
+        '<div class="foot">' + t.foot + '</div></div>';
+    }).join("");
+    document.getElementById("statRow").innerHTML = html;
+  })();
+
+  // ---------- IL explorer (closed-form math, computed live) ----------
+  function realReserves(S, L, Sl, Su) {
+    if (S < Sl) return { x: L * (1/Math.sqrt(Sl) - 1/Math.sqrt(Su)), y: 0 };
+    if (S >= Su) return { x: 0, y: L * (Math.sqrt(Su) - Math.sqrt(Sl)) };
+    return { x: L * (1/Math.sqrt(S) - 1/Math.sqrt(Su)), y: L * (Math.sqrt(S) - Math.sqrt(Sl)) };
+  }
+  function posValue(S, L, Sl, Su) { var r = realReserves(S, L, Sl, Su); return S * r.x + r.y; }
+  function ilCurve(alpha, relRange) {
+    var S0 = 100, Sl = S0/alpha, Su = S0*alpha, L = 1;
+    var x0 = realReserves(S0, L, Sl, Su);
+    var pts = [];
+    relRange.forEach(function (rel) {
+      var S1 = S0 * rel;
+      var vPos = posValue(S1, L, Sl, Su);
+      var vHold = S1 * x0.x + x0.y;
+      pts.push({ rel: rel, il: (vPos - vHold) / vHold * 100 });
+    });
+    return pts;
+  }
+  function ilAt(alpha, rel) {
+    var S0 = 100, Sl = S0/alpha, Su = S0*alpha, L = 1;
+    var x0 = realReserves(S0, L, Sl, Su);
+    var S1 = S0 * rel;
+    var vPos = posValue(S1, L, Sl, Su);
+    var vHold = S1 * x0.x + x0.y;
+    return (vPos - vHold) / vHold * 100;
+  }
+
+  var relGrid = (function () {
+    var g = [];
+    for (var i = 0; i <= 240; i++) { g.push(Math.pow(10, -1 + (i / 240) * 2)); }
+    return g;
+  })();
+
+  var ilSvg = document.getElementById("ilChart");
+  var W = 900, H = 340, M = { l: 46, r: 20, t: 16, b: 30 };
+  var plotW = W - M.l - M.r, plotH = H - M.t - M.b;
+  function xScale(rel) { return M.l + (Math.log10(rel) + 1) / 2 * plotW; }
+  function yScale(il) { return M.t + (0 - il) / 100 * plotH; }
+
+  function renderIL(alpha) {
+    var pts = ilCurve(alpha, relGrid);
+    var path = pts.map(function (p, i) { return (i === 0 ? "M" : "L") + xScale(p.rel).toFixed(1) + "," + yScale(p.il).toFixed(1); }).join(" ");
+    var gridY = [0, -20, -40, -60, -80, -100];
+    var gridlines = gridY.map(function (v) {
+      return '<line class="gridline" x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + yScale(v) + '" y2="' + yScale(v) + '"></line>' +
+             '<text x="' + (M.l - 8) + '" y="' + (yScale(v) + 3) + '" text-anchor="end">' + v + '%</text>';
+    }).join("");
+    var xTicks = [0.1, 0.5, 1, 2, 10];
+    var xlabels = xTicks.map(function (rel) {
+      return '<text x="' + xScale(rel) + '" y="' + (H - 8) + '" text-anchor="middle">' + (rel < 1 ? "-" + Math.round((1-rel)*100) + "%" : (rel===1?"0%":"+" + Math.round((rel-1)*100)+"%")) + '</text>';
+    }).join("");
+    var accent = cssVar("var(--accent)");
+    ilSvg.innerHTML =
+      gridlines +
+      '<line class="axis" x1="' + M.l + '" x2="' + M.l + '" y1="' + M.t + '" y2="' + (H-M.b) + '"></line>' +
+      '<line class="axis" x1="' + M.l + '" x2="' + (W-M.r) + '" y1="' + (H-M.b) + '" y2="' + (H-M.b) + '"></line>' +
+      xlabels +
+      '<path d="' + path + '" fill="none" stroke="' + accent + '" stroke-width="2.5"></path>';
+  }
+
+  var slider = document.getElementById("alphaSlider");
+  var alphaBadge = document.getElementById("alphaBadge");
+  function sliderToAlpha(v) { // 0..100 -> 1.02..30 (log-ish)
+    var t = v / 100;
+    return Math.pow(10, t * (Math.log10(30) - Math.log10(1.02)) + Math.log10(1.02));
+  }
+  function updateIL() {
+    var alpha = sliderToAlpha(+slider.value);
+    alphaBadge.textContent = alpha.toFixed(2) + "×";
+    renderIL(alpha);
+    document.getElementById("ilAt70").textContent = fmtPct(ilAt(alpha, 0.70));
+    document.getElementById("ilAt90").textContent = fmtPct(ilAt(alpha, 0.90));
+    document.getElementById("ilAt110").textContent = fmtPct(ilAt(alpha, 1.10));
+    document.getElementById("ilAt130").textContent = fmtPct(ilAt(alpha, 1.30));
+  }
+  slider.addEventListener("input", updateIL);
+  updateIL();
+
+  // ---------- ranking table ----------
+  var rankState = { key: "sharpe_like", dir: -1 };
+  function renderRank() {
+    var rows = DATA.ranking.slice().sort(function (a, b) {
+      return (a[rankState.key] - b[rankState.key]) * rankState.dir;
+    });
+    var html = rows.map(function (r) {
+      var color = cssVar(CAT_COLOR[r.category]);
+      return "<tr>" +
+        '<td><span class="chip"><span class="dot" style="background:' + color + '"></span>' + r.label + "</span></td>" +
+        '<td class="num ' + (r.mean_return_pct >= 0 ? "pos" : "neg") + '">' + fmtPct(r.mean_return_pct) + "</td>" +
+        '<td class="num ' + (r.median_return_pct >= 0 ? "pos" : "neg") + '">' + fmtPct(r.median_return_pct) + "</td>" +
+        '<td class="num">' + r.pct_positions_positive.toFixed(1) + "%</td>" +
+        '<td class="num ' + (r.cvar_5pct_pct >= 0 ? "pos" : "neg") + '">' + fmtPct(r.cvar_5pct_pct) + "</td>" +
+        '<td class="num">' + r.sharpe_like.toFixed(2) + "</td>" +
+        "</tr>";
+    }).join("");
+    document.getElementById("rankBody").innerHTML = html;
+  }
+  document.querySelectorAll("#rankTable thead th").forEach(function (th) {
+    th.addEventListener("click", function () {
+      var key = th.getAttribute("data-key");
+      if (key === rankState.key) { rankState.dir *= -1; } else { rankState.key = key; rankState.dir = -1; }
+      document.querySelectorAll("#rankTable thead th").forEach(function (t) { t.classList.remove("sorted"); });
+      th.classList.add("sorted");
+      renderRank();
+    });
+  });
+  renderRank();
+
+  // ---------- Aave vs Uniswap bar chart ----------
+  (function renderAave() {
+    var svg = document.getElementById("aaveChart");
+    var w = 900, h = 380, m = { l: 50, r: 20, t: 16, b: 60 };
+    var pw = w - m.l - m.r, ph = h - m.t - m.b;
+    var bars = [];
+    DATA.aave.forEach(function (a) {
+      bars.push({ label: "Aave " + a.asset, mean: a.mean_apy_pct, lo: a.min_apy_pct, hi: a.max_apy_pct, color: "var(--ink-muted)" });
+    });
+    ["crypto-crypto", "crypto-stable", "stable-stable"].forEach(function (cat) {
+      var u = DATA.uni.filter(function (r) { return r.category === cat; })[0];
+      bars.push({ label: CAT_LABEL[cat], mean: u.mean_pct, lo: u.p05_pct, hi: u.p95_pct, color: CAT_COLOR[cat] });
+    });
+    var allVals = bars.reduce(function (acc, b) { return acc.concat([b.lo, b.hi, 0]); }, []);
+    var vmin = Math.min.apply(null, allVals), vmax = Math.max.apply(null, allVals);
+    var pad = (vmax - vmin) * 0.08;
+    vmin -= pad; vmax += pad;
+    function y(v) { return m.t + (vmax - v) / (vmax - vmin) * ph; }
+    var bw = pw / bars.length;
+    var zeroY = y(0);
+    var gridVals = [];
+    var step = Math.ceil((vmax - vmin) / 6 / 10) * 10 || 10;
+    for (var g = Math.ceil(vmin/step)*step; g <= vmax; g += step) gridVals.push(g);
+    var svgHtml = gridVals.map(function (v) {
+      return '<line class="gridline" x1="' + m.l + '" x2="' + (w-m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '"></line>' +
+             '<text x="' + (m.l-8) + '" y="' + (y(v)+3) + '" text-anchor="end">' + v + '%</text>';
+    }).join("");
+    svgHtml += '<line class="zero" x1="' + m.l + '" x2="' + (w-m.r) + '" y1="' + zeroY + '" y2="' + zeroY + '"></line>';
+    bars.forEach(function (b, i) {
+      var cx = m.l + i * bw + bw/2;
+      var barW = bw * 0.46;
+      var color = cssVar(b.color);
+      var top = Math.min(y(b.mean), zeroY), bh = Math.abs(y(b.mean) - zeroY);
+      svgHtml += '<rect class="bar" x="' + (cx-barW/2) + '" y="' + top + '" width="' + barW + '" height="' + Math.max(bh,1) + '" fill="' + color + '" rx="3" data-i="' + i + '"></rect>';
+      svgHtml += '<line x1="' + cx + '" x2="' + cx + '" y1="' + y(b.hi) + '" y2="' + y(b.lo) + '" stroke="var(--ink-2)" stroke-width="1.4"></line>';
+      svgHtml += '<line x1="' + (cx-6) + '" x2="' + (cx+6) + '" y1="' + y(b.hi) + '" y2="' + y(b.hi) + '" stroke="var(--ink-2)" stroke-width="1.4"></line>';
+      svgHtml += '<line x1="' + (cx-6) + '" x2="' + (cx+6) + '" y1="' + y(b.lo) + '" y2="' + y(b.lo) + '" stroke="var(--ink-2)" stroke-width="1.4"></line>';
+      var lines = b.label.split(" ");
+      lines.forEach(function (ln, li) {
+        svgHtml += '<text x="' + cx + '" y="' + (h - m.b + 16 + li*12) + '" text-anchor="middle">' + ln + '</text>';
+      });
+    });
+    svg.innerHTML = svgHtml;
+    svg.querySelectorAll("rect.bar").forEach(function (rect) {
+      var b = bars[+rect.getAttribute("data-i")];
+      rect.addEventListener("mousemove", function (e) {
+        showTip('<strong>' + b.label + '</strong><br>mean: <span class="num">' + fmtPct(b.mean) + '</span><br>range: <span class="num">' + fmtPct(b.lo) + ' to ' + fmtPct(b.hi) + '</span>', e.clientX, e.clientY);
+      });
+      rect.addEventListener("mouseleave", hideTip);
+    });
+  })();
+
+  // ---------- heatmap ----------
+  (function renderHeat() {
+    var alphas = [1.05, 1.1, 1.25, 1.5, 2, 4, 10];
+    var holds = [7, 30, 90, 180, 365];
+    var byCategory = {};
+    DATA.heat.forEach(function (r) {
+      byCategory[r.category] = byCategory[r.category] || {};
+      byCategory[r.category][r.alpha + "_" + r.holding_days] = r.net_return_pct;
+    });
+    var allVals = DATA.heat.map(function (r) { return Math.abs(r.net_return_pct); });
+    var vmax = Math.max.apply(null, allVals);
+    function colorFor(v) {
+      if (v === undefined || v === null) return "transparent";
+      var t = Math.max(-1, Math.min(1, v / vmax));
+      var pos = cssVar("var(--cc)"), neg = cssVar("var(--bad)");
+      var mix = t >= 0 ? pos : neg;
+      var alphaCss = Math.min(1, Math.abs(t)) * 0.85 + 0.06;
+      return "color-mix(in srgb, " + mix + " " + (alphaCss*100).toFixed(0) + "%, var(--surface-2))";
+    }
+    var html = ["crypto-crypto", "crypto-stable", "stable-stable"].map(function (cat) {
+      var rows = alphas.map(function (a) {
+        var cells = holds.map(function (hd) {
+          var v = byCategory[cat] ? byCategory[cat][a + "_" + hd] : undefined;
+          var txt = (v === undefined) ? "—" : (v>=0?"+":"") + v.toFixed(1);
+          return '<td style="background:' + colorFor(v) + '">' + txt + "</td>";
+        }).join("");
+        return "<tr><td class=\"row-label\">" + a + "×</td>" + cells + "</tr>";
+      }).join("");
+      var header = "<tr><th class=\"row-label\"></th>" + holds.map(function (hd) { return "<th>" + hd + "d</th>"; }).join("") + "</tr>";
+      return '<div><div class="heat-cat-label"><span class="chip"><span class="dot" style="background:' + cssVar(CAT_COLOR[cat]) + '"></span>' + CAT_LABEL[cat] + '</span></div>' +
+        '<table class="heat-table">' + header + rows + "</table></div>";
+    }).join("");
+    document.getElementById("heatGrid").innerHTML = html;
+  })();
+
+  // ---------- risk/return scatter ----------
+  (function renderScatter() {
+    var svg = document.getElementById("scatterChart");
+    var w = 900, h = 460, m = { l: 54, r: 20, t: 16, b: 40 };
+    var pw = w - m.l - m.r, ph = h - m.t - m.b;
+    var xs = DATA.scatter.map(function (p) { return p.x; });
+    var ys = DATA.scatter.map(function (p) { return p.y; });
+    var xmax = Math.max.apply(null, xs) * 1.05;
+    var ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys);
+    var ypad = (ymax - ymin) * 0.06;
+    ymin -= ypad; ymax += ypad;
+    function x(v) { return m.l + v/xmax*pw; }
+    function y(v) { return m.t + (ymax - v)/(ymax-ymin)*ph; }
+    var zeroY = y(0);
+    var yTicks = [];
+    var step = Math.ceil((ymax-ymin)/6/5)*5 || 5;
+    for (var g = Math.ceil(ymin/step)*step; g <= ymax; g += step) yTicks.push(g);
+    var svgHtml = yTicks.map(function (v) {
+      return '<line class="gridline" x1="' + m.l + '" x2="' + (w-m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '"></line>' +
+             '<text x="' + (m.l-8) + '" y="' + (y(v)+3) + '" text-anchor="end">' + v + '%</text>';
+    }).join("");
+    svgHtml += '<line class="zero" x1="' + m.l + '" x2="' + (w-m.r) + '" y1="' + zeroY + '" y2="' + zeroY + '"></line>';
+    svgHtml += '<text x="' + (w/2) + '" y="' + (h-6) + '" text-anchor="middle">daily return volatility (%)</text>';
+    DATA.scatter.forEach(function (p, i) {
+      svgHtml += '<circle cx="' + x(p.x).toFixed(1) + '" cy="' + y(p.y).toFixed(1) + '" r="3.2" fill="' + cssVar(CAT_COLOR[p.c]) + '" fill-opacity="0.45" data-i="' + i + '"></circle>';
+    });
+    svg.innerHTML = svgHtml;
+    svg.querySelectorAll("circle").forEach(function (c) {
+      var p = DATA.scatter[+c.getAttribute("data-i")];
+      c.addEventListener("mousemove", function (e) {
+        showTip('<strong>' + CAT_LABEL[p.c] + '</strong><br>vol: <span class="num">' + p.x.toFixed(2) + '%</span> · return: <span class="num">' + fmtPct(p.y) + '</span>', e.clientX, e.clientY);
+      });
+      c.addEventListener("mouseleave", hideTip);
+    });
+  })();
+})();
+</script>
